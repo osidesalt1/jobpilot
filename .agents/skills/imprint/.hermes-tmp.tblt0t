@@ -1,0 +1,50 @@
+# Auth & Infrastructure Components
+
+Patterns established during Feature 02 (Auth) and Feature 03 (PostHog).
+
+## AuthGuard
+
+**File:** `components/AuthGuard.tsx`
+**Type:** Client component
+**Pattern:** Wraps protected page content. Calls `insforge.auth.getCurrentUser()` on mount — if no user, `router.replace("/login")`. Shows centered spinner while checking.
+
+**Classes:**
+- Spinner container: `flex min-h-[50vh] items-center justify-center`
+- Spinner: `h-6 w-6 animate-spin rounded-full border-2 border-border border-t-accent`
+
+**Notes:** Auth is client-side only (InsForge cookies live cross-origin, proxy can't read them). `getCurrentUser()` reads from localStorage (set by SDK after OAuth exchange).
+
+## SessionBridge / SessionBridgeWrapper
+
+**File:** `components/SessionBridge.tsx`
+**Type:** Client component
+**Pattern:** Handles OAuth callback code exchange. Reads `?insforge_code` from URL, calls `insforge.auth.exchangeOAuthCode()`, cleans URL. `SessionBridgeWrapper` coordinates the exchange with `AuthGuard` to prevent race conditions.
+
+**Classes:** Same spinner as AuthGuard.
+
+**Notes:** `detectAuthCallback` is private in the SDK and bails during SSR (no `window`). We call the public `exchangeOAuthCode` explicitly during client hydration. On pages without an OAuth code, no spinner is shown (children render immediately).
+
+## PostHogProvider
+
+**File:** `components/PostHogProvider.tsx`
+**Type:** Client component
+**Pattern:** Initializes `posthog-js` in a `useEffect`, wraps children in `PostHogProvider` from `posthog-js/react`. Placed in root layout.
+
+**Notes:** `capture_pageview: false` — manual tracking only. PostHog key is in `NEXT_PUBLIC_POSTHOG_KEY`.
+
+## PostHogIdentify
+
+**File:** `components/PostHogIdentify.tsx`
+**Type:** Client component
+**Pattern:** Takes `userId` prop, calls `identifyUser(userId)` from `@/lib/posthog-client` in a `useEffect`. Renders `null`. Drop into any authenticated layout.
+
+**Notes:** `identifyUser` and `resetUser` helpers live in `lib/posthog-client.ts`. `resetUser` is called on logout.
+
+## Spinner
+
+Used consistently across AuthGuard and SessionBridgeWrapper:
+
+```
+flex min-h-[50vh] items-center justify-center
+  └── h-6 w-6 animate-spin rounded-full border-2 border-border border-t-accent
+```
